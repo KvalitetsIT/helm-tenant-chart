@@ -219,13 +219,13 @@ limitRange:
 waypoint:
   # -- Optional. Enable or disable all Istio Waypoint resources.
   enabled: true
-  # -- Optional. PriorityClass for the waypoint pods, which also leaves them out of `resourceQuota`.
-  # Use `istio-waypoint` from the istio component. The class must exist on the cluster
-  # first, or the waypoint's new pods are rejected. When set, the quota is split in two:
-  # `resource-quota` holds cpu, memory and pods and skips pods with this class, and `storage-quota`
-  # holds the rest (a quota with a PriorityClass scope cannot hold storage). Empty: one quota that
-  # also counts the waypoint.
-  priorityClassName: ""
+  # -- PriorityClass for the waypoint pods, which also leaves them out of `resourceQuota`.
+  # **Requires a PriorityClass with this name on the cluster** (the istio component renders
+  # `istio-waypoint`). Without it, the waypoint's new pods are rejected: set this to `""` instead.
+  # When set, the quota is split in two: `resource-quota` holds cpu, memory and pods and skips pods
+  # with this class, and `storage-quota` holds the rest (a quota with a PriorityClass scope cannot
+  # hold storage). `""`: one quota that also counts the waypoint.
+  priorityClassName: istio-waypoint
   # -- Optional. Map of arbitrary Kubernetes resources to render when `waypoint.enabled` is true.
   # Each key becomes the default `metadata.name`. Rendered via `templates.resource`.
   # @default -- See [values.yaml](values.yaml)

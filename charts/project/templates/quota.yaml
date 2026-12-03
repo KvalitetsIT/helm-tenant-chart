@@ -2,35 +2,27 @@
 {{- $hard := .Values.resourceQuota.spec.hard | default dict }}
 {{- $_ := required "resourceQuota.spec.hard: 'limits.memory' is required — set it via projectDefaults.resourceQuota.spec in the tenant chart" (index $hard "limits.memory") }}
 {{- $_ := required "resourceQuota.spec.hard: 'requests.storage' is required — set it via projectDefaults.resourceQuota.spec in the tenant chart" (index $hard "requests.storage") }}
-{{- $waypointClass := and .Values.waypoint.enabled .Values.waypoint.priorityClassName }}
-{{- if not $waypointClass }}
----
-apiVersion: v1
-kind: ResourceQuota
-metadata:
-  name: resource-quota
-  namespace: {{ include "project.projectNamespace" . }}
-  labels:
-    {{- include "project.labels" . | nindent 4 }}
-spec:
-  {{- toYaml .Values.resourceQuota.spec | nindent 2 }}
-{{- else }}
-{{- if or .Values.resourceQuota.spec.scopes .Values.resourceQuota.spec.scopeSelector }}
-{{- fail "resourceQuota.spec: scopes and scopeSelector cannot be combined with waypoint.priorityClassName, which sets the quota's scope" }}
-{{- end }}
-{{- /* A quota with a PriorityClass scope only accepts these (Kubernetes podComputeQuotaResources and pods). */}}
-{{- $podResources := list "pods" "cpu" "memory" "requests.cpu" "requests.memory" "limits.cpu" "limits.memory" }}
-{{- $podHard := dict }}
+{{- $spec := omit .Values.resourceQuota.spec "hard" }}
+{{- $podHard := $hard }}
 {{- $otherHard := dict }}
+{{- $waypointClass := and .Values.waypoint.enabled .Values.waypoint.priorityClassName }}
+{{- if $waypointClass }}
+{{- if $spec.scopeSelector }}
+{{- fail "resourceQuota.spec.scopeSelector cannot be combined with waypoint.priorityClassName, which sets it" }}
+{{- end }}
+{{- /* A quota with a PriorityClass scope only accepts pod resources, so the rest goes to storage-quota. */}}
+{{- $podHard = dict }}
 {{- range $key, $value := $hard }}
-{{- if has $key $podResources }}
+{{- if has $key (list "pods" "cpu" "memory" "requests.cpu" "requests.memory" "limits.cpu" "limits.memory") }}
 {{- $_ := set $podHard $key $value }}
 {{- else }}
 {{- $_ := set $otherHard $key $value }}
 {{- end }}
 {{- end }}
+{{- $_ := set $spec "scopeSelector" (dict "matchExpressions" (list (dict "scopeName" "PriorityClass" "operator" "NotIn" "values" (list $waypointClass)))) }}
+{{- end }}
+{{- $_ := set $spec "hard" $podHard }}
 ---
-# The tenant's own pods: pods with the waypoint's PriorityClass are not counted.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -39,25 +31,19 @@ metadata:
   labels:
     {{- include "project.labels" . | nindent 4 }}
 spec:
-  hard:
-    {{- toYaml $podHard | nindent 4 }}
-  scopeSelector:
-    matchExpressions:
-      - scopeName: PriorityClass
-        operator: NotIn
-        values:
-          - {{ $waypointClass }}
+  {{- toYaml $spec | nindent 2 }}
+{{- with $otherHard }}
 ---
 apiVersion: v1
 kind: ResourceQuota
 metadata:
   name: storage-quota
-  namespace: {{ include "project.projectNamespace" . }}
+  namespace: {{ include "project.projectNamespace" $ }}
   labels:
-    {{- include "project.labels" . | nindent 4 }}
+    {{- include "project.labels" $ | nindent 4 }}
 spec:
   hard:
-    {{- toYaml $otherHard | nindent 4 }}
+    {{- toYaml . | nindent 4 }}
 {{- end }}
 {{- end }}
 

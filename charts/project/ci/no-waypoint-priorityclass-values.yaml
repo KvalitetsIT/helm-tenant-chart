@@ -1,11 +1,11 @@
-# Waypoint with a PriorityClass: the quota is split and leaves the waypoint out.
+# Cluster without the istio-waypoint PriorityClass: one quota that also counts the waypoint.
 tenantName: acme
-projectName: waypoint-class
+projectName: no-waypoint-class
 tenantAppProjectName: acme-apps
 
 application:
   source:
-    path: waypoint-class/apps
+    path: no-waypoint-class/apps
     repoURL: https://github.com/example/tenant-repo.git
     targetRevision: "main"
 
@@ -15,7 +15,6 @@ resourceQuota:
       requests.cpu: "2"
       limits.memory: 8Gi
       requests.storage: 100Gi
-      persistentvolumeclaims: "10"
 
 waypoint:
-  priorityClassName: istio-waypoint
+  priorityClassName: ""
