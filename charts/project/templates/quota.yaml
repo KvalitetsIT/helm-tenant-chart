@@ -2,6 +2,27 @@
 {{- $hard := .Values.resourceQuota.spec.hard | default dict }}
 {{- $_ := required "resourceQuota.spec.hard: 'limits.memory' is required — set it via projectDefaults.resourceQuota.spec in the tenant chart" (index $hard "limits.memory") }}
 {{- $_ := required "resourceQuota.spec.hard: 'requests.storage' is required — set it via projectDefaults.resourceQuota.spec in the tenant chart" (index $hard "requests.storage") }}
+{{- $spec := omit .Values.resourceQuota.spec "hard" }}
+{{- $podHard := $hard }}
+{{- $otherHard := dict }}
+{{- /* The istio component gives every waypoint this PriorityClass (fixed name, set through its GatewayClass defaults). */}}
+{{- $waypointClass := "istio-waypoint" }}
+{{- if and .Values.waypoint.enabled .Values.waypoint.excludeFromQuota }}
+{{- if $spec.scopeSelector }}
+{{- fail "resourceQuota.spec.scopeSelector cannot be combined with waypoint.excludeFromQuota, which sets it" }}
+{{- end }}
+{{- /* A quota with a PriorityClass scope only accepts pod resources, so the rest goes to storage-quota. */}}
+{{- $podHard = dict }}
+{{- range $key, $value := $hard }}
+{{- if has $key (list "pods" "cpu" "memory" "requests.cpu" "requests.memory" "limits.cpu" "limits.memory") }}
+{{- $_ := set $podHard $key $value }}
+{{- else }}
+{{- $_ := set $otherHard $key $value }}
+{{- end }}
+{{- end }}
+{{- $_ := set $spec "scopeSelector" (dict "matchExpressions" (list (dict "scopeName" "PriorityClass" "operator" "NotIn" "values" (list $waypointClass)))) }}
+{{- end }}
+{{- $_ := set $spec "hard" $podHard }}
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -11,6 +32,19 @@ metadata:
   labels:
     {{- include "project.labels" . | nindent 4 }}
 spec:
-  {{- toYaml .Values.resourceQuota.spec | nindent 2 }}
+  {{- toYaml $spec | nindent 2 }}
+{{- with $otherHard }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-quota
+  namespace: {{ include "project.projectNamespace" $ }}
+  labels:
+    {{- include "project.labels" $ | nindent 4 }}
+spec:
+  hard:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
 {{- end }}
 

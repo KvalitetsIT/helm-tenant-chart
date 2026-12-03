@@ -1,0 +1,20 @@
+# waypoint.excludeFromQuota turned off: one quota without a scope, as before.
+tenantName: acme
+projectName: waypoint-in-quota
+tenantAppProjectName: acme-apps
+
+application:
+  source:
+    path: waypoint-in-quota/apps
+    repoURL: https://github.com/example/tenant-repo.git
+    targetRevision: "main"
+
+resourceQuota:
+  spec:
+    hard:
+      requests.cpu: "2"
+      limits.memory: 8Gi
+      requests.storage: 100Gi
+
+waypoint:
+  excludeFromQuota: false

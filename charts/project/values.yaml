@@ -219,6 +219,8 @@ limitRange:
 waypoint:
   # -- Optional. Enable or disable all Istio Waypoint resources.
   enabled: true
+  # -- Leave the waypoint out of resourceQuota, so the quota holds only the tenant's own pods.
+  excludeFromQuota: true
   # -- Optional. Map of arbitrary Kubernetes resources to render when `waypoint.enabled` is true.
   # Each key becomes the default `metadata.name`. Rendered via `templates.resource`.
   # @default -- See [values.yaml](values.yaml)

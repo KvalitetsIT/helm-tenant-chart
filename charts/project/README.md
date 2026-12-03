@@ -65,6 +65,7 @@ Deploys project infrastructure (Namespace, AppProject, app-of-apps Application, 
 | limitRange.spec | object | `{"limits":[{"default":{"cpu":"50m","memory":"64Mi"},"defaultRequest":{"cpu":"25m","memory":"32Mi"},"type":"Container"}]}` | Optional. LimitRange limits spec. See [Kubernetes LimitRange](https://kubernetes.io/docs/concepts/policy/limit-range/). |
 | waypoint | object | See [values.yaml](values.yaml) | Optional. Configuration for the Istio Waypoint proxy resources deployed in the project namespace. When enabled, renders all entries in `waypoint.resources` and `waypoint.networkPolicies`. Disable per project via `projects.<name>.waypoint.enabled: false` in the tenant chart. |
 | waypoint.enabled | bool | `true` | Optional. Enable or disable all Istio Waypoint resources. |
+| waypoint.excludeFromQuota | bool | `true` | Leave the waypoint out of resourceQuota, so the quota holds only the tenant's own pods. |
 | waypoint.resources | object | See [values.yaml](values.yaml) | Optional. Map of arbitrary Kubernetes resources to render when `waypoint.enabled` is true. Each key becomes the default `metadata.name`. Rendered via `templates.resource`. |
 | waypoint.resources.waypoint-options | object | See [values.yaml](values.yaml) | ConfigMap passed to the Gateway parametersRef. Controls topology spread, HPA, and PDB for waypoint pods. |
 | waypoint.resources.waypoint | object | See [values.yaml](values.yaml) | Istio Waypoint Gateway resource. |
@@ -110,6 +111,7 @@ the `<tenant>-projects` AppProject, ensuring values are injected and controlled 
 | `AppProject` | `<tenant>-<project>` | always |
 | `Application` | `<project>-apps` | always |
 | `ResourceQuota` | `resource-quota` | `resourceQuota.enabled` |
+| `ResourceQuota` | `storage-quota` | `resourceQuota.enabled` + `waypoint.enabled` + `waypoint.excludeFromQuota` |
 | `LimitRange` | `limit-range` | `limitRange.enabled` |
 | `ConfigMap` | `waypoint-options` | `waypoint.enabled` |
 | `Gateway` | `waypoint` | `waypoint.enabled` |
@@ -161,6 +163,30 @@ projects:
             - "{project}-ops"          # {project} → <tenant>-<project> at runtime
           policies:
             - "applications, *, {project}/{tenant}/*, allow"
+```
+
+## Waypoint outside the quota
+
+The waypoint runs in the project namespace, so its pods would count in the quota the tenant ordered
+for its own workloads, and a waypoint rollout could fail on it. The istio component gives every
+waypoint the `istio-waypoint` PriorityClass, and by default the chart leaves pods with that class
+out of the quota (`waypoint.excludeFromQuota: true`). Projects without a waypoint keep one quota.
+
+A quota with a `PriorityClass` scope can only hold pod resources, so the chart splits
+`resourceQuota.spec.hard` in two:
+
+- `resource-quota`: `pods`, `cpu`, `memory`, `requests.cpu`, `requests.memory`, `limits.cpu` and
+  `limits.memory`, skipping pods with the class.
+- `storage-quota`: the rest, such as `requests.storage`.
+
+Tenant values stay the same, and `resource-quota` is updated in place, so existing projects move
+to the split quota without anything being recreated. On a cluster without the class, nothing is
+skipped and every pod counts as before. To keep one quota without a scope:
+
+```yaml
+projectDefaults:
+  waypoint:
+    excludeFromQuota: false
 ```
 
 ## Cross-namespace NetworkPolicies
