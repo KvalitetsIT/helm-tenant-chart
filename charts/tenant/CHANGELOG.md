@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-03
+
+### Changed
+- `projectDefaults.projectApplication.source.targetRevision` now defaults to `4.3.*` (was `4.2.*`), so project Applications deploy project chart 4.3. Project 4.3 leaves the waypoint out of the quota by default (`waypoint.excludeFromQuota`): projects with a waypoint get `resource-quota` (pod resources, skipping the `istio-waypoint` PriorityClass) and `storage-quota` (`requests.storage` and the rest). Tenant values stay the same, and `resource-quota` is updated in place. The waypoint is only skipped once the istio component gives it the `istio-waypoint` class; until then, every pod counts as before.
+
 ## [4.3.0] - 2026-11-27
 
 ### Changed
