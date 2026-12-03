@@ -107,8 +107,7 @@ The chart then:
   `PriorityClass` scope cannot hold them. Tenant values stay the same.
 
 The class must exist on the cluster before this is set, or the waypoint's new pods are rejected.
-The [k8s-components istio chart](https://github.com/KvalitetsIT/k8s-components/tree/main/istio)
-renders `istio-waypoint`, together with a ValidatingAdmissionPolicy that stops tenants from using
+The istio component renders `istio-waypoint`, together with a ValidatingAdmissionPolicy that stops tenants from using
 it on their own pods. Turning it on updates `resource-quota` in place, so it can be set on
 existing projects.
 
