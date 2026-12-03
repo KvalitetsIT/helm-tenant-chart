@@ -9,8 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- `resourceQuota.excludePriorityClass` (default `istio-waypoint`) - pods with this class are not counted in the project's quota. The istio component gives every waypoint this class, so the quota holds only the tenant's own pods. `resourceQuota.spec.hard` is split into `resource-quota` (pod resources, scoped to skip the class) and `storage-quota` (`requests.storage` and other non-pod resources), since a quota with a PriorityClass scope only accepts pod resources. Tenant values stay the same, and existing quotas are updated in place. On a cluster without the class, every pod counts as before. Set it to `""` for one quota without a scope.
-- CI: `ci/no-exclude-priorityclass-values.yaml` covers the single quota when it is turned off.
+- `waypoint.excludeFromQuota` (default `true`) - leaves the waypoint out of the project's quota, so it holds only the tenant's own pods. Skips pods with the `istio-waypoint` PriorityClass, which the istio component gives every waypoint. `resourceQuota.spec.hard` is split into `resource-quota` (pod resources, scoped to skip the class) and `storage-quota` (`requests.storage` and other non-pod resources), since a quota with a PriorityClass scope only accepts pod resources. Tenant values stay the same, and existing quotas are updated in place. Only for projects with `waypoint.enabled`. On a cluster without the class, every pod counts as before.
+- CI: `ci/waypoint-in-quota-values.yaml` covers the single quota when it is turned off.
 
 ## [4.2.0] - 2026-11-27
 

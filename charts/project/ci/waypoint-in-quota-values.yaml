@@ -1,11 +1,11 @@
-# excludePriorityClass turned off: one quota without a scope, as before.
+# waypoint.excludeFromQuota turned off: one quota without a scope, as before.
 tenantName: acme
-projectName: no-exclude-class
+projectName: waypoint-in-quota
 tenantAppProjectName: acme-apps
 
 application:
   source:
-    path: no-exclude-class/apps
+    path: waypoint-in-quota/apps
     repoURL: https://github.com/example/tenant-repo.git
     targetRevision: "main"
 
@@ -15,4 +15,6 @@ resourceQuota:
       requests.cpu: "2"
       limits.memory: 8Gi
       requests.storage: 100Gi
-  excludePriorityClass: ""
+
+waypoint:
+  excludeFromQuota: false

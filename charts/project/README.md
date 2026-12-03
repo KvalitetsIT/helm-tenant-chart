@@ -61,11 +61,11 @@ Deploys project infrastructure (Namespace, AppProject, app-of-apps Application, 
 | application.syncPolicy | object | `{"automated":{"enabled":false},"syncOptions":["PruneLast=true"]}` | Optional. Sync policy for the `<project>-apps` app-of-apps. Auto-sync is off (`enabled: false`) so manual child-app overrides survive commits; sync the parent manually to roll out child-app changes. `enabled` is declared so a UI toggle shows as drift (ArgoCD 3.1+). |
 | resourceQuota.enabled | bool | `true` | Optional. Enable or disable the ResourceQuota resource. |
 | resourceQuota.spec | object | `{}` | Required when enabled. ResourceQuota hard limits. Set via `projectDefaults.resourceQuota.spec` in the tenant chart. `limits.memory` and `requests.storage` are required. `limits.cpu` is optional: if set, Kubernetes rejects containers without a CPU limit, so they must set one or get it from `limitRange`. See [Kubernetes ResourceQuota](https://kubernetes.io/docs/concepts/policy/resource-quotas/). |
-| resourceQuota.excludePriorityClass | string | `"istio-waypoint"` | Pods with this PriorityClass are not counted in `resource-quota`. The istio component gives every waypoint `istio-waypoint`, so the quota holds only the tenant's own pods. A quota with a PriorityClass scope can only hold pod resources, so the quota is split in two: `resource-quota` holds cpu, memory and pods, and `storage-quota` holds the rest. On a cluster without the class, nothing is skipped and every pod counts as before. `""`: one quota, no scope. |
 | limitRange.enabled | bool | `false` | Optional. Enable or disable the LimitRange resource. |
 | limitRange.spec | object | `{"limits":[{"default":{"cpu":"50m","memory":"64Mi"},"defaultRequest":{"cpu":"25m","memory":"32Mi"},"type":"Container"}]}` | Optional. LimitRange limits spec. See [Kubernetes LimitRange](https://kubernetes.io/docs/concepts/policy/limit-range/). |
 | waypoint | object | See [values.yaml](values.yaml) | Optional. Configuration for the Istio Waypoint proxy resources deployed in the project namespace. When enabled, renders all entries in `waypoint.resources` and `waypoint.networkPolicies`. Disable per project via `projects.<name>.waypoint.enabled: false` in the tenant chart. |
 | waypoint.enabled | bool | `true` | Optional. Enable or disable all Istio Waypoint resources. |
+| waypoint.excludeFromQuota | bool | `true` | Leave the waypoint out of resourceQuota, so the quota holds only the tenant's own pods. |
 | waypoint.resources | object | See [values.yaml](values.yaml) | Optional. Map of arbitrary Kubernetes resources to render when `waypoint.enabled` is true. Each key becomes the default `metadata.name`. Rendered via `templates.resource`. |
 | waypoint.resources.waypoint-options | object | See [values.yaml](values.yaml) | ConfigMap passed to the Gateway parametersRef. Controls topology spread, HPA, and PDB for waypoint pods. |
 | waypoint.resources.waypoint | object | See [values.yaml](values.yaml) | Istio Waypoint Gateway resource. |
@@ -111,7 +111,7 @@ the `<tenant>-projects` AppProject, ensuring values are injected and controlled 
 | `AppProject` | `<tenant>-<project>` | always |
 | `Application` | `<project>-apps` | always |
 | `ResourceQuota` | `resource-quota` | `resourceQuota.enabled` |
-| `ResourceQuota` | `storage-quota` | `resourceQuota.enabled` + `resourceQuota.excludePriorityClass` |
+| `ResourceQuota` | `storage-quota` | `resourceQuota.enabled` + `waypoint.enabled` + `waypoint.excludeFromQuota` |
 | `LimitRange` | `limit-range` | `limitRange.enabled` |
 | `ConfigMap` | `waypoint-options` | `waypoint.enabled` |
 | `Gateway` | `waypoint` | `waypoint.enabled` |
@@ -170,7 +170,7 @@ projects:
 The waypoint runs in the project namespace, so its pods would count in the quota the tenant ordered
 for its own workloads, and a waypoint rollout could fail on it. The istio component gives every
 waypoint the `istio-waypoint` PriorityClass, and by default the chart leaves pods with that class
-out of the quota (`resourceQuota.excludePriorityClass: istio-waypoint`).
+out of the quota (`waypoint.excludeFromQuota: true`). Projects without a waypoint keep one quota.
 
 A quota with a `PriorityClass` scope can only hold pod resources, so the chart splits
 `resourceQuota.spec.hard` in two:
@@ -185,8 +185,8 @@ skipped and every pod counts as before. To keep one quota without a scope:
 
 ```yaml
 projectDefaults:
-  resourceQuota:
-    excludePriorityClass: ""
+  waypoint:
+    excludeFromQuota: false
 ```
 
 ## Cross-namespace NetworkPolicies
