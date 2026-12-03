@@ -1,0 +1,21 @@
+# Waypoint with a PriorityClass: the quota is split and leaves the waypoint out.
+tenantName: acme
+projectName: waypoint-class
+tenantAppProjectName: acme-apps
+
+application:
+  source:
+    path: waypoint-class/apps
+    repoURL: https://github.com/example/tenant-repo.git
+    targetRevision: "main"
+
+resourceQuota:
+  spec:
+    hard:
+      requests.cpu: "2"
+      limits.memory: 8Gi
+      requests.storage: 100Gi
+      persistentvolumeclaims: "10"
+
+waypoint:
+  priorityClassName: istio-waypoint

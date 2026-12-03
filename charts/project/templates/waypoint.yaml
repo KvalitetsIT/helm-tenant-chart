@@ -1,8 +1,18 @@
 {{- if and .Values.tenantName .Values.projectName }}
 {{- if .Values.waypoint.enabled }}
+{{- $optionsName := dig "resources" "waypoint" "spec" "infrastructure" "parametersRef" "name" "" .Values.waypoint }}
 {{- range $name, $value := (.Values.waypoint.resources | default dict) }}
 {{- if ne ($value.enabled) false }}
 {{- $value := include "project.withProjectNamespace" (dict "root" $ "value" $value) | fromYaml }}
+{{- /* Set in the rendered patch rather than in values, so a cluster that replaces the whole
+       deployment string (to size the waypoint) keeps the class. */}}
+{{- if and $.Values.waypoint.priorityClassName (eq $value.kind "ConfigMap") (eq ($value.metadata.name | default $name) $optionsName) }}
+{{- $data := $value.data | default dict }}
+{{- $patch := (get $data "deployment" | default "") | fromYaml | default dict }}
+{{- $patch = mergeOverwrite $patch (dict "spec" (dict "template" (dict "spec" (dict "priorityClassName" $.Values.waypoint.priorityClassName)))) }}
+{{- $_ := set $data "deployment" (toYaml $patch) }}
+{{- $_ := set $value "data" $data }}
+{{- end }}
 {{- include "templates.resource" (dict "root" $ "name" $name "value" $value) }}
 {{- end }}
 {{- end }}
