@@ -1,11 +1,11 @@
-# Cluster without the istio-waypoint PriorityClass: one quota that also counts the waypoint.
+# excludePriorityClass turned off: one quota without a scope, as before.
 tenantName: acme
-projectName: no-waypoint-class
+projectName: no-exclude-class
 tenantAppProjectName: acme-apps
 
 application:
   source:
-    path: no-waypoint-class/apps
+    path: no-exclude-class/apps
     repoURL: https://github.com/example/tenant-repo.git
     targetRevision: "main"
 
@@ -15,6 +15,4 @@ resourceQuota:
       requests.cpu: "2"
       limits.memory: 8Gi
       requests.storage: 100Gi
-
-waypoint:
-  priorityClassName: ""
+  excludePriorityClass: ""

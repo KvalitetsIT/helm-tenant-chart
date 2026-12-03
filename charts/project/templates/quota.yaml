@@ -5,10 +5,10 @@
 {{- $spec := omit .Values.resourceQuota.spec "hard" }}
 {{- $podHard := $hard }}
 {{- $otherHard := dict }}
-{{- $waypointClass := and .Values.waypoint.enabled .Values.waypoint.priorityClassName }}
-{{- if $waypointClass }}
+{{- $excludeClass := .Values.resourceQuota.excludePriorityClass }}
+{{- if $excludeClass }}
 {{- if $spec.scopeSelector }}
-{{- fail "resourceQuota.spec.scopeSelector cannot be combined with waypoint.priorityClassName, which sets it" }}
+{{- fail "resourceQuota.spec.scopeSelector cannot be combined with resourceQuota.excludePriorityClass, which sets it" }}
 {{- end }}
 {{- /* A quota with a PriorityClass scope only accepts pod resources, so the rest goes to storage-quota. */}}
 {{- $podHard = dict }}
@@ -19,7 +19,7 @@
 {{- $_ := set $otherHard $key $value }}
 {{- end }}
 {{- end }}
-{{- $_ := set $spec "scopeSelector" (dict "matchExpressions" (list (dict "scopeName" "PriorityClass" "operator" "NotIn" "values" (list $waypointClass)))) }}
+{{- $_ := set $spec "scopeSelector" (dict "matchExpressions" (list (dict "scopeName" "PriorityClass" "operator" "NotIn" "values" (list $excludeClass)))) }}
 {{- end }}
 {{- $_ := set $spec "hard" $podHard }}
 ---

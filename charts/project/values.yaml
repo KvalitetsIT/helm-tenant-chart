@@ -196,6 +196,12 @@ resourceQuota:
   # containers without a CPU limit, so they must set one or get it from `limitRange`.
   # See [Kubernetes ResourceQuota](https://kubernetes.io/docs/concepts/policy/resource-quotas/).
   spec: {}
+  # -- Pods with this PriorityClass are not counted in `resource-quota`. The istio component gives
+  # every waypoint `istio-waypoint`, so the quota holds only the tenant's own pods. A quota with a
+  # PriorityClass scope can only hold pod resources, so the quota is split in two: `resource-quota`
+  # holds cpu, memory and pods, and `storage-quota` holds the rest. On a cluster without the class,
+  # nothing is skipped and every pod counts as before. `""`: one quota, no scope.
+  excludePriorityClass: istio-waypoint
 
 limitRange:
   # -- Optional. Enable or disable the LimitRange resource.
@@ -219,13 +225,6 @@ limitRange:
 waypoint:
   # -- Optional. Enable or disable all Istio Waypoint resources.
   enabled: true
-  # -- PriorityClass for the waypoint pods, which also leaves them out of `resourceQuota`.
-  # **Requires a PriorityClass with this name on the cluster** (the istio component renders
-  # `istio-waypoint`). Without it, the waypoint's new pods are rejected: set this to `""` instead.
-  # When set, the quota is split in two: `resource-quota` holds cpu, memory and pods and skips pods
-  # with this class, and `storage-quota` holds the rest (a quota with a PriorityClass scope cannot
-  # hold storage). `""`: one quota that also counts the waypoint.
-  priorityClassName: istio-waypoint
   # -- Optional. Map of arbitrary Kubernetes resources to render when `waypoint.enabled` is true.
   # Each key becomes the default `metadata.name`. Rendered via `templates.resource`.
   # @default -- See [values.yaml](values.yaml)
