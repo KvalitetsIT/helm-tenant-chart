@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- The `<tenant>-projects` AppProject now allows `<tenant>-*` as destination in the `projects` loop too, as with `applicationSet.enabled`, instead of one entry per project. Removing a project used to revoke its destination in the same sync, so Argo CD refused to delete the `<project>-project` Application and everything under it was left behind. Projects with `namespace.name` outside `<tenant>-*` still get their own entry.
+
 ## [4.4.0] - 2026-12-03
 
 ### Changed

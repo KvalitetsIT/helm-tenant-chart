@@ -21,16 +21,17 @@ spec:
   sourceRepos:
     {{- include "tenant.projectSourceRepos" . | nindent 4 }}
   destinations:
-  {{- if .Values.applicationSet.enabled }}
     - namespace: {{ $tenantName }}-*
       server: https://kubernetes.default.svc
-  {{- else }}
+  {{- if not .Values.applicationSet.enabled }}
   {{- range $name, $project := .Values.projects }}
   {{- $p := fromYaml (include "tenant.merge" (dict "defaults" $.Values.projectDefaults "override" $project)) }}
   {{- $projNs := include "tenant.projectNamespace" (list (include "tenant.name" $) $name (($p.namespace).name)) }}
   {{- include "tenant.validateNoNamespaceConflict" (dict "projectName" $name "projectNs" $projNs "adminNs" $tenantNs) }}
+  {{- if not (hasPrefix (printf "%s-" $tenantName) $projNs) }}
     - namespace: {{ $projNs }}
       server: https://kubernetes.default.svc
+  {{- end }}
   {{- end }}
   {{- end }}
     - namespace: {{ $argoNamespace }}
