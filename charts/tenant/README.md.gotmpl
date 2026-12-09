@@ -106,8 +106,8 @@ existence comes from either side; per-project values merge as:
 
 `projectDefaults` → tenant `application` → admin `projects.<name>` (wins).
 
-The `<tenant>-projects` AppProject uses a `<tenant>-*` destination wildcard in this mode (project
-names are not known at render time). Validate the tenant's `projects.yaml` in that repo's CI
+The `<tenant>-projects` AppProject uses a `<tenant>-*` destination wildcard, in this mode as in the
+`projects` loop (see [Removing a project](#removing-a-project)). Validate the tenant's `projects.yaml` in that repo's CI
 (DNS-1123 names) as a user-facing guard; the project chart's own DNS-1123 check is the in-cluster
 backstop. The ApplicationSet is created in the tenant namespace, so the applicationset-controller
 must run with `--applicationset-namespaces=*` (and `--enable-scm-providers=false` alongside it).
@@ -121,6 +121,12 @@ automatic deletion of dropped projects.
 ```yaml
 {{ (.Files.Get "ci/applicationset-values.yaml") -}}
 ```
+
+## Removing a project
+
+Removing a project from `projects` removes its `<project>-project` Application, and Argo CD deletes everything the project chart created: the `<project>-apps` Application and its children, the project's AppProject and the namespace. That cascade needs the namespace to still be an allowed destination of the `<tenant>-projects` AppProject until it has finished. It is, because the AppProject allows `<tenant>-*` rather than one entry per project.
+
+A project with `namespace.name` outside `<tenant>-*` gets its own destination entry, which goes in the same sync as the Application. Remove such a project in two steps: delete its `<project>-project` Application first, and remove it from `projects` once the namespace is gone.
 
 ## Examples
 
