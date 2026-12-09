@@ -226,7 +226,7 @@ projects:
 
 ## Removing a project
 
-Removing a project from `projects` removes its `<project>-project` Application, and Argo CD deletes everything the project chart created: the `<project>-apps` Application and its children, the project's AppProject and the namespace. That cascade needs the namespace to still be an allowed destination of the `<tenant>-projects` AppProject until it has finished. It is, because the AppProject allows `<tenant>-*` rather than one entry per project.
+Removing a project from `projects` removes its `<project>-project` Application, and Argo CD deletes everything the project chart created: the `<project>-apps` Application and its children, the project's AppProject and the namespace. That cascade needs the namespace to still be an allowed destination of the `<tenant>-projects` AppProject until it has finished. It is, because the AppProject allows all of `<tenant>-*`.
 
 A project with `namespace.name` outside `<tenant>-*` gets its own destination entry, which goes in the same sync as the Application. Remove such a project in two steps: delete its `<project>-project` Application first, and remove it from `projects` once the namespace is gone.
 

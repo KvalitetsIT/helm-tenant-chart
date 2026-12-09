@@ -21,8 +21,7 @@ spec:
   sourceRepos:
     {{- include "tenant.projectSourceRepos" . | nindent 4 }}
   destinations:
-    {{- /* A wildcard rather than one entry per project: removing a project must not revoke its
-         destination before Argo CD has finished deleting the project's Application. */}}
+    {{- /* Keeps a removed project's namespace allowed until Argo CD has deleted its Application. */}}
     - namespace: {{ $tenantName }}-*
       server: https://kubernetes.default.svc
   {{- if not .Values.applicationSet.enabled }}
