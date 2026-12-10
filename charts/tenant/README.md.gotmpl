@@ -128,6 +128,15 @@ Removing a project from `projects` removes its `<project>-project` Application, 
 
 A project with `namespace.name` outside `<tenant>-*` gets its own destination entry, which goes in the same sync as the Application. Remove such a project in two steps: delete its `<project>-project` Application first, and remove it from `projects` once the namespace is gone.
 
+### Without the finalizer (4.5)
+
+4.5 drops `resources-finalizer.argocd.argoproj.io` from the `<project>-project` Applications, to prepare 5.0 moving them out of the tenant namespace without a cascade. Until then, removing a project only removes its Application and leaves everything the project chart created in place. To remove a project with its resources, add the finalizer back first, then remove the project from `projects` (or, with `applicationSet.enabled`, delete the Application):
+
+```sh
+kubectl -n <tenant-namespace> patch application <project>-project --type merge \
+  -p '{"metadata":{"finalizers":["resources-finalizer.argocd.argoproj.io"]}}'
+```
+
 ## Examples
 
 ### Minimal
