@@ -7,7 +7,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
   name: {{ $tenantName }}-projects
-  namespace: {{ include "tenant.tenantNamespace" . }}
+  namespace: {{ include "tenant.projectApplicationNamespace" . }}
   labels:
     {{- include "tenant.labels" . | nindent 4 }}
   annotations:
@@ -43,13 +43,14 @@ spec:
                 {{ $out | toJson }}` }}
   template:
     metadata:
-      name: '{{ `{{ .name }}` }}-project'
-      namespace: {{ include "tenant.tenantNamespace" . }}
+      name: '{{ $tenantName }}-{{ `{{ .name }}` }}-project'
+      namespace: {{ include "tenant.projectApplicationNamespace" . }}
       labels:
         {{- include "tenant.labels" . | nindent 8 }}
       annotations:
         argocd.argoproj.io/sync-wave: "-10"
-      # No resources-finalizer until 5.0 moves this Application, so the move can't cascade. See README.
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
     spec:
       project: {{ include "tenant.projectAppProjectName" . }}
       source:

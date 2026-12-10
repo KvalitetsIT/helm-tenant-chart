@@ -2,6 +2,7 @@
 {{- $tenantNs := include "tenant.tenantNamespace" . }}
 {{- $projectAppProjectName := include "tenant.projectAppProjectName" . }}
 {{- $argoNamespace := .Values.argoNamespace }}
+{{- $appNs := include "tenant.projectApplicationNamespace" . }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
@@ -16,8 +17,9 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   description: {{ $projectAppProjectName }} project
+  # Not the tenant namespace: tenant-authored Applications live there.
   sourceNamespaces:
-    - {{ $tenantNs }}
+    - {{ $appNs }}
   sourceRepos:
     {{- include "tenant.projectSourceRepos" . | nindent 4 }}
   destinations:
@@ -52,7 +54,7 @@ spec:
         - {{ . | quote }}
       {{- end }}
       policies:
-        - "p, proj:{{ $projectAppProjectName }}:viewer, applications, get, {{ $projectAppProjectName }}/{{ $tenantNs }}/*, allow"
+        - "p, proj:{{ $projectAppProjectName }}:viewer, applications, get, {{ $projectAppProjectName }}/{{ $appNs }}/*, allow"
     - name: developer
       description: "Can sync {{ $tenantName }} project Applications"
       groups:
@@ -60,5 +62,5 @@ spec:
         - {{ . | quote }}
       {{- end }}
       policies:
-        - "p, proj:{{ $projectAppProjectName }}:developer, applications, get, {{ $projectAppProjectName }}/{{ $tenantNs }}/*, allow"
-        - "p, proj:{{ $projectAppProjectName }}:developer, applications, sync, {{ $projectAppProjectName }}/{{ $tenantNs }}/*, allow"
+        - "p, proj:{{ $projectAppProjectName }}:developer, applications, get, {{ $projectAppProjectName }}/{{ $appNs }}/*, allow"
+        - "p, proj:{{ $projectAppProjectName }}:developer, applications, sync, {{ $projectAppProjectName }}/{{ $appNs }}/*, allow"
