@@ -22,6 +22,40 @@
 {{- $ns -}}
 {{- end -}}
 
+{{/* Namespace of the <tenant>-<project>-project Applications and the ApplicationSet. It must differ from the
+     tenant namespace, or tenant-authored Applications there could use the <tenant>-projects AppProject. */}}
+{{- define "tenant.projectApplicationNamespace" -}}
+{{- $ns := required "projectApplicationNamespace is required" .Values.projectApplicationNamespace -}}
+{{- include "tenant.validateDNS1123Label" (list $ns "projectApplicationNamespace") -}}
+{{- if eq $ns (include "tenant.tenantNamespace" .) -}}
+  {{- fail (printf "projectApplicationNamespace %q must differ from the tenant namespace" $ns) -}}
+{{- end -}}
+{{- $ns -}}
+{{- end -}}
+
+{{/* Spec of a <project>-project Application in the projects loop.
+     Call with: (dict "root" $ "name" $name "p" $p "projNs" $projNs "syncPolicy" bool) */}}
+{{- define "tenant.projectApplicationSpec" -}}
+{{- $p := .p -}}
+project: {{ include "tenant.projectAppProjectName" .root }}
+source:
+  repoURL: {{ required (printf "projects.%s.projectApplication.source.repoURL is required" .name) $p.projectApplication.source.repoURL }}
+  chart: {{ $p.projectApplication.source.chart | default "project" }}
+  targetRevision: {{ required (printf "projects.%s.projectApplication.source.targetRevision is required" .name) $p.projectApplication.source.targetRevision }}
+  helm:
+    valuesObject:
+      {{- include "tenant.buildValuesObject" (dict "root" .root "name" .name "p" $p) | nindent 6 }}
+destination:
+  namespace: {{ .projNs }}
+  server: https://kubernetes.default.svc
+{{- if .syncPolicy }}
+{{- with $p.projectApplication.syncPolicy }}
+syncPolicy:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
 {{/* Project namespace: defaults to <tenant>-<project>, overrideable via an optional third element.
      Call with a list: (list $tenantName $projectName)
                     or (list $tenantName $projectName $namespaceOverride) */}}

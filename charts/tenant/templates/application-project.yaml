@@ -5,7 +5,25 @@
 {{- $p := fromYaml (include "tenant.merge" (dict "defaults" $.Values.projectDefaults "override" $project)) }}
 {{- $projNs := include "tenant.projectNamespace" (list $tenantName $name (($p.namespace).name)) }}
 {{- include "tenant.validateNoNamespaceConflict" (dict "projectName" $name "projectNs" $projNs "adminNs" (include "tenant.tenantNamespace" $)) }}
+{{- $ctx := dict "root" $ "name" $name "p" $p "projNs" $projNs }}
 ---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $tenantName }}-{{ $name }}-project
+  namespace: {{ include "tenant.projectApplicationNamespace" $ }}
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  {{- include "tenant.projectApplicationSpec" (merge (dict "syncPolicy" true) $ctx) | nindent 2 }}
+{{- if $.Values.legacyProjectApplications }}
+---
+# Pre-5.0 Application, kept inert so the upgrade applies it without its finalizer instead of pruning it.
+# Its AppProject no longer accepts the tenant namespace, so it neither syncs nor deletes anything.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -15,23 +33,8 @@ metadata:
     {{- include "tenant.labels" $ | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
-  finalizers:
-    - resources-finalizer.argocd.argoproj.io
 spec:
-  project: {{ include "tenant.projectAppProjectName" $ }}
-  source:
-    repoURL: {{ required (printf "projects.%s.projectApplication.source.repoURL is required" $name) $p.projectApplication.source.repoURL }}
-    chart: {{ $p.projectApplication.source.chart | default "project" }}
-    targetRevision: {{ required (printf "projects.%s.projectApplication.source.targetRevision is required" $name) $p.projectApplication.source.targetRevision }}
-    helm:
-      valuesObject:
-        {{- include "tenant.buildValuesObject" (dict "root" $ "name" $name "p" $p) | nindent 8 }}
-  destination:
-    namespace: {{ $projNs }}
-    server: https://kubernetes.default.svc
-  {{- with $p.projectApplication.syncPolicy }}
-  syncPolicy:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
+  {{- include "tenant.projectApplicationSpec" (merge (dict "syncPolicy" false) $ctx) | nindent 2 }}
+{{- end }}
 {{- end }}
 {{- end }}

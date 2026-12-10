@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- The `<project>-project` Applications and the ApplicationSet move from the tenant namespace to `projectApplicationNamespace` (default `tenants`), named `<tenant>-<project>-project`, and `<tenant>-projects` only accepts Applications from there. Before, a tenant could have its `<project>-apps` render an Application in the tenant namespace that used `<tenant>-projects` and write into the ArgoCD namespace. The `<tenant>-projects` roles now grant `get`/`sync` on `<tenant>-projects/<projectApplicationNamespace>/*`.
+- The move is one release and recreates nothing: the new Applications take over the existing resources. With the `projects` loop, `legacyProjectApplications: true` (default) keeps the old Applications as inert copies so they are not pruned; set it to `false` in a later release. See "Upgrading to 5.0" in the README, including the prerequisites and the cleanup of the old ApplicationSet Applications.
+
 ### Changed
 - The `<tenant>-projects` AppProject now allows `<tenant>-*` as destination in the `projects` loop too, as with `applicationSet.enabled`, instead of one entry per project. Removing a project used to revoke its destination in the same sync, so Argo CD refused to delete the `<project>-project` Application and everything under it was left behind. Projects with `namespace.name` outside `<tenant>-*` still get their own entry.
 

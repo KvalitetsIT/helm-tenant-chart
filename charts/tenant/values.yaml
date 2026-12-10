@@ -4,6 +4,15 @@ nameOverride: ""
 # -- Optional. Namespace where ArgoCD is installed. AppProject resources must live in the ArgoCD root namespace.
 argoNamespace: argocd
 
+# -- Namespace of the `<tenant>-<project>-project` Applications and the ApplicationSet. Must differ from the tenant namespace:
+# only Applications here may use the `<tenant>-projects` AppProject, so tenant-authored Applications cannot.
+projectApplicationNamespace: tenants
+
+# -- Keep inert copies of the pre-5.0 `<project>-project` Applications in the tenant namespace (`projects` loop only),
+# without finalizer or sync policy, so the upgrade does not prune them. Set `false` once every environment runs 5.0.
+# See [Upgrading to 5.0](#upgrading-to-50).
+legacyProjectApplications: true
+
 # -- Optional. Map of role name → AD/OIDC group list applied globally to all AppProjects.
 # Acts as the lowest-precedence default — per-project `appProject.roles.<name>.groups` always wins.
 roleGroups: {}
