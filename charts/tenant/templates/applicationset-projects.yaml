@@ -49,8 +49,7 @@ spec:
         {{- include "tenant.labels" . | nindent 8 }}
       annotations:
         argocd.argoproj.io/sync-wave: "-10"
-      finalizers:
-        - resources-finalizer.argocd.argoproj.io
+      # No resources-finalizer until 5.0 moves this Application, so the move can't cascade. See README.
     spec:
       project: {{ include "tenant.projectAppProjectName" . }}
       source:

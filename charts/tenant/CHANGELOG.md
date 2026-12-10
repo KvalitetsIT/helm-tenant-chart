@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- The `<project>-project` Applications (`projects` loop and ApplicationSet) no longer carry `resources-finalizer.argocd.argoproj.io`. This prepares 5.0, which moves them out of the tenant namespace: without the finalizer the old Applications can be pruned without deleting the projects. Apply this release in every environment before 5.0. Until then, removing a project leaves its resources in place unless the finalizer is added back first (see "Removing a project" in the README).
 - The `<tenant>-projects` AppProject now allows `<tenant>-*` as destination in the `projects` loop too, as with `applicationSet.enabled`, instead of one entry per project. Removing a project used to revoke its destination in the same sync, so Argo CD refused to delete the `<project>-project` Application and everything under it was left behind. Projects with `namespace.name` outside `<tenant>-*` still get their own entry.
 
 ## [4.4.0] - 2026-12-03
