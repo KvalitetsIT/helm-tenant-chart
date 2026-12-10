@@ -29,6 +29,7 @@ A Helm chart for creating a new tenant in the Kithosting platform
 |-----|------|---------|-------------|
 | nameOverride | string | `""` | Optional. Name override for the tenant. |
 | argoNamespace | string | `"argocd"` | Optional. Namespace where ArgoCD is installed. AppProject resources must live in the ArgoCD root namespace. |
+| projectApplicationNamespace | string | `"tenants"` | Namespace of the `<tenant>-<project>-project` Applications and the ApplicationSet. Must differ from the tenant namespace: only Applications here may use the `<tenant>-projects` AppProject, so tenant-authored Applications cannot. |
 | roleGroups | object | `{}` | Optional. Map of role name → AD/OIDC group list applied globally to all AppProjects. Acts as the lowest-precedence default — per-project `appProject.roles.<name>.groups` always wins. |
 | tenantNamespace.name | string | `""` | Optional. Override the tenant namespace name. Defaults to the tenant name. Use this to decouple the physical namespace from the tenant identity, e.g. set to "acme-admin" while keeping the tenant name "acme". Note: `projects.<name>.namespace.name` overrides are not supported when `applicationSet.enabled: true` — the ApplicationSet destination is always `<tenant>-<project>` and cannot enumerate per-project overrides at template time. |
 | tenantNamespace.labels | object | `{}` | Optional. Additional labels for the tenant namespace. |
@@ -88,18 +89,18 @@ A Helm chart for creating a new tenant in the Kithosting platform
 ## Architecture
 
 The tenant chart sets up the full ArgoCD multi-tenancy structure for one tenant. It creates two
-tenant-level AppProjects, a tenant namespace, and one `<project>-project` Application per project.
-Each `<project>-project` Application deploys the [project chart](../project/) which creates the
+tenant-level AppProjects, a tenant namespace, and one `<tenant>-<project>-project` Application per project.
+Each `<tenant>-<project>-project` Application deploys the [project chart](../project/) which creates the
 per-project infrastructure.
 
 ### What the Tenant Chart Creates
 
 | Resource | Name | Description |
 |----------|------|-------------|
-| `Namespace` | `<tenant>` | Tenant namespace — all Applications live here |
+| `Namespace` | `<tenant>` | Tenant namespace: the `<project>-apps` Applications and everything the tenant authors |
 | `AppProject` | `<tenant>-apps` | Governs app-of-apps Applications |
-| `AppProject` | `<tenant>-projects` | Governs project chart deployments |
-| `Application` | `<project>-project` | Deploys the project chart (one per project) |
+| `AppProject` | `<tenant>-projects` | Governs project chart deployments, only from `projectApplicationNamespace` |
+| `Application` | `<tenant>-<project>-project` | Deploys the project chart (one per project), in `projectApplicationNamespace` (default `tenants`) |
 | `SealedSecret` | `<key>` (extra) | Optional ArgoCD repo secrets via `templates.sealedSecrets` |
 
 ### What the Project Chart Creates (per project)
@@ -126,6 +127,10 @@ Three AppProjects govern the system at different levels:
 <tenant>-apps       — allows app-of-apps Applications to deploy into <tenant>
 <tenant>-<project>  — allows workload Applications to deploy into <tenant>-<project>
 ```
+
+`<tenant>-projects` may write to the ArgoCD namespace, so it only accepts Applications from
+`projectApplicationNamespace`, never from the tenant namespace: tenants author Applications there through their
+`<project>-apps`, and could otherwise point one at `<tenant>-projects`.
 
 The per-project AppProject (`<tenant>-<project>`) is created by the project chart. Its RBAC roles
 default to `viewer` and `developer` and support `{tenant}` / `{project}` placeholder substitution,
@@ -179,8 +184,9 @@ existence comes from either side; per-project values merge as:
 The `<tenant>-projects` AppProject uses a `<tenant>-*` destination wildcard, in this mode as in the
 `projects` loop (see [Removing a project](#removing-a-project)). Validate the tenant's `projects.yaml` in that repo's CI
 (DNS-1123 names) as a user-facing guard; the project chart's own DNS-1123 check is the in-cluster
-backstop. The ApplicationSet is created in the tenant namespace, so the applicationset-controller
-must run with `--applicationset-namespaces=*` (and `--enable-scm-providers=false` alongside it).
+backstop. The ApplicationSet is created in `projectApplicationNamespace` (default `tenants`), so the
+applicationset-controller must watch that namespace (`--applicationset-namespaces`, with
+`--enable-scm-providers=false` alongside it).
 
 **Pruning safety.** `applicationSet.syncPolicy` defaults to `applicationsSync: create-update` and
 `preserveResourcesOnDeletion: true`, so a broken or empty `projects.yaml` cannot delete existing
@@ -226,17 +232,48 @@ projects:
 
 ## Removing a project
 
-Removing a project from `projects` removes its `<project>-project` Application, and Argo CD deletes everything the project chart created: the `<project>-apps` Application and its children, the project's AppProject and the namespace. That cascade needs the namespace to still be an allowed destination of the `<tenant>-projects` AppProject until it has finished. It is, because the AppProject allows all of `<tenant>-*`.
+Removing a project from `projects` removes its `<tenant>-<project>-project` Application, and Argo CD deletes everything the project chart created: the `<project>-apps` Application and its children, the project's AppProject and the namespace. That cascade needs the namespace to still be an allowed destination of the `<tenant>-projects` AppProject until it has finished. It is, because the AppProject allows all of `<tenant>-*`.
 
-A project with `namespace.name` outside `<tenant>-*` gets its own destination entry, which goes in the same sync as the Application. Remove such a project in two steps: delete its `<project>-project` Application first, and remove it from `projects` once the namespace is gone.
+A project with `namespace.name` outside `<tenant>-*` gets its own destination entry, which goes in the same sync as the Application. Remove such a project in two steps: delete its `<tenant>-<project>-project` Application first, and remove it from `projects` once the namespace is gone.
 
-### Without the finalizer (4.5)
+## Upgrading to 5.0
 
-4.5 drops `resources-finalizer.argocd.argoproj.io` from the `<project>-project` Applications, to prepare 5.0 moving them out of the tenant namespace without a cascade. Until then, removing a project only removes its Application and leaves everything the project chart created in place. To remove a project with its resources, add the finalizer back first, then remove the project from `projects` (or, with `applicationSet.enabled`, delete the Application):
+Before 5.0 the `<project>-project` Applications (and the ApplicationSet) lived in the tenant namespace, and
+`<tenant>-projects` accepted Applications from there. Because tenants author Applications in that namespace, one
+could use `<tenant>-projects` and write into the ArgoCD namespace. 5.0 moves them to `projectApplicationNamespace`
+as `<tenant>-<project>-project`.
+
+**Upgrade to 4.5 first** and let it sync in every environment. 4.5 removes the finalizer from the old Applications,
+so 5.0 can prune them without deleting the projects. On the 5.0 sync:
+
+1. `<tenant>-projects` only accepts `projectApplicationNamespace` (sync wave -20).
+2. The old Applications are pruned. Without a finalizer, nothing below them is deleted.
+3. The new Applications sync the same resources and take them over; nothing is recreated.
+
+Before upgrading:
+
+- If the cluster runs the `argocd-tenant-projects-guard` ValidatingAdmissionPolicy, it must skip
+  `projectApplicationNamespace` (k8s-components `tenantProjectsGuard.excludedNamespaces`, default `tenants`).
+- The applicationset-controller must watch `projectApplicationNamespace`.
+
+**If 4.5 was skipped**, the old Applications still carry the finalizer, but nothing is deleted: Argo CD does not
+finalize an Application whose AppProject no longer accepts its namespace, and step 1 runs first. The root sync then
+stops at "waiting for deletion of argoproj.io/Application/<project>-project". Run the command below; the sync then
+finishes and the new Applications take over.
+
+After upgrading, remove the old Applications that Argo CD rejects (with `applicationSet.enabled`, the old
+ApplicationSet leaves them behind). This only matches Applications whose AppProject no longer accepts their
+namespace, so tenants that are not upgraded yet are never touched:
 
 ```sh
-kubectl -n <tenant-namespace> patch application <project>-project --type merge \
-  -p '{"metadata":{"finalizers":["resources-finalizer.argocd.argoproj.io"]}}'
+kubectl get applications -A -o json | jq -r '.items[]
+  | select((.spec.project // "") | endswith("-projects")) | select(.metadata.namespace != "tenants")
+  | select(any(.status.conditions[]?; .message | test("is not permitted to use project")))
+  | "\(.metadata.namespace) \(.metadata.name)"' |
+while read -r ns name; do
+  kubectl -n "$ns" patch application "$name" --type json -p '[{"op":"remove","path":"/metadata/finalizers"}]' 2>/dev/null
+  kubectl -n "$ns" delete application "$name" --ignore-not-found
+done
 ```
 
 ## Examples

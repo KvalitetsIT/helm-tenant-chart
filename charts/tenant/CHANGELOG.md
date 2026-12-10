@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- **Breaking.** The `<project>-project` Applications and the ApplicationSet move from the tenant namespace to `projectApplicationNamespace` (default `tenants`), named `<tenant>-<project>-project`, and `<tenant>-projects` only accepts Applications from there. Before, a tenant could have its `<project>-apps` render an Application in the tenant namespace that used `<tenant>-projects` and write into the ArgoCD namespace. The `<tenant>-projects` roles now grant `get`/`sync` on `<tenant>-projects/<projectApplicationNamespace>/*`, and the new Applications carry the resources finalizer again. Upgrade to 4.5 first; see "Upgrading to 5.0" in the README.
+
 ### Changed
 - The `<project>-project` Applications (`projects` loop and ApplicationSet) no longer carry `resources-finalizer.argocd.argoproj.io`. This prepares 5.0, which moves them out of the tenant namespace: without the finalizer the old Applications can be pruned without deleting the projects. Apply this release in every environment before 5.0. Until then, removing a project leaves its resources in place unless the finalizer is added back first (see "Removing a project" in the README).
 - The `<tenant>-projects` AppProject now allows `<tenant>-*` as destination in the `projects` loop too, as with `applicationSet.enabled`, instead of one entry per project. Removing a project used to revoke its destination in the same sync, so Argo CD refused to delete the `<project>-project` Application and everything under it was left behind. Projects with `namespace.name` outside `<tenant>-*` still get their own entry.

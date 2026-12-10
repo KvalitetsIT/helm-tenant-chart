@@ -22,6 +22,17 @@
 {{- $ns -}}
 {{- end -}}
 
+{{/* Namespace of the <tenant>-<project>-project Applications and the ApplicationSet. It must differ from the
+     tenant namespace, or tenant-authored Applications there could use the <tenant>-projects AppProject. */}}
+{{- define "tenant.projectApplicationNamespace" -}}
+{{- $ns := required "projectApplicationNamespace is required" .Values.projectApplicationNamespace -}}
+{{- include "tenant.validateDNS1123Label" (list $ns "projectApplicationNamespace") -}}
+{{- if eq $ns (include "tenant.tenantNamespace" .) -}}
+  {{- fail (printf "projectApplicationNamespace %q must differ from the tenant namespace" $ns) -}}
+{{- end -}}
+{{- $ns -}}
+{{- end -}}
+
 {{/* Project namespace: defaults to <tenant>-<project>, overrideable via an optional third element.
      Call with a list: (list $tenantName $projectName)
                     or (list $tenantName $projectName $namespaceOverride) */}}
